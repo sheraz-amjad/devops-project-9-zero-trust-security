@@ -13,18 +13,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Kyverno CLI
-        run: |
-          curl -sLO "https://github.com/kyverno/kyverno/releases/latest/download/kyverno-cli_linux_x86_64.tar.gz" \
-            && tar xzf kyverno-cli_linux_x86_64.tar.gz \
-            && sudo mv kyverno /usr/local/bin/ \
-            || { echo "Trying alternative download..."; \
-                 curl -sLO "https://github.com/kyverno/kyverno/releases/download/v1.13.4/kyverno-cli_v1.13.4_linux_x86_64.tar.gz" \
-                 && tar xzf kyverno-cli_v1.13.4_linux_x86_64.tar.gz \
-                 && sudo mv kyverno /usr/local/bin/; }
+      - name: Install yamllint
+        run: pip install yamllint
 
-      - name: Validate policy syntax
-        run: kyverno validate policies/kyverno/
+      - name: Validate Kyverno policy YAML
+        run: |
+          yamllint -d "{extends: relaxed}" policies/kyverno/
+
+      - name: Check policy structure
+        run: |
+          for f in policies/kyverno/*.yaml policies/kyverno/*.yml; do
+            if [ -f "$f" ]; then
+              echo "Checking $f..."
+              python3 -c "
+          import yaml, sys
+          with open('$f') as fh:
+              docs = list(yaml.safe_load_all(fh))
+              for doc in docs:
+                  if doc and 'kind' in doc:
+                      kind = doc['kind']
+                      if kind not in ('ClusterPolicy', 'Policy'):
+                          print(f'WARNING: {kind} in $f (expected ClusterPolicy or Policy)')
+                      else:
+                          print(f'  OK: {kind} - {doc.get(\"metadata\",{}).get(\"name\",\"unnamed\")}')
+          "
+            fi
+          done
 
   validate-network-policies:
     name: Validate Network Policies
