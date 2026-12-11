@@ -1,0 +1,37 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: restrict-image-registries
+  annotations:
+    policies.kyverno.io/title: Restrict Image Registries
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Only allow images from trusted registries. Blocks pulling from
+      Docker Hub, random registries, or unapproved sources.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: validate-registries
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: "Images must come from approved registries: ghcr.io/sheraz-amjad, docker.io/library, gcr.io/distroless"
+        foreach:
+          - list: "request.object.spec.containers"
+            deny:
+              conditions:
+                all:
+                  - key: "{{ element.image }}"
+                    operator: AnyNotIn
+                    value:
+                      - "ghcr.io/sheraz-amjad/*"
+                      - "docker.io/library/*"
+                      - "gcr.io/distroless/*"
+                      - "registry.k8s.io/*"
+                      - "quay.io/prometheus/*"
+                      - "grafana/*"

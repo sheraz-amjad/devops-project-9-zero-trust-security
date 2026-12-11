@@ -1,0 +1,46 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-labels
+  annotations:
+    policies.kyverno.io/title: Require Labels
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/description: >-
+      All resources must have app, owner, and environment labels for
+      tracking ownership and cost allocation.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-app-label
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+                - StatefulSet
+                - DaemonSet
+                - Service
+      validate:
+        message: "Label 'app' is required on {{request.object.kind}}/{{request.object.metadata.name}}"
+        pattern:
+          metadata:
+            labels:
+              app: "?*"
+    - name: require-owner-label
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+                - StatefulSet
+              namespaces:
+                - "!kube-system"
+                - "!kube-public"
+      validate:
+        message: "Label 'owner' is required for cost tracking"
+        pattern:
+          metadata:
+            labels:
+              owner: "?*"

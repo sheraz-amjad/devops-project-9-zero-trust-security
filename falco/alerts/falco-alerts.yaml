@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: falco-config
+  namespace: falco
+data:
+  falco.yaml: |
+    rules_file:
+      - /etc/falco/falco_rules.yaml
+      - /etc/falco/rules.d/custom-rules.yaml
+
+    json_output: true
+    json_include_output_property: true
+    log_stderr: true
+    log_syslog: true
+    log_level: info
+
+    stdout_output:
+      enabled: true
+
+    http_output:
+      enabled: true
+      url: http://alertmanager.monitoring:9093/api/v1/alerts
+
+    grpc:
+      enabled: true
+      bind_address: "unix:///run/falco/falco.sock"
+      threadiness: 8
+
+    grpc_output:
+      enabled: true

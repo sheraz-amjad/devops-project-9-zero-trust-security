@@ -1,0 +1,62 @@
+- rule: Detect Shell in Container
+  desc: Alert when a shell is started inside a running container
+  condition: >
+    spawned_process and container and
+    proc.name in (bash, sh, zsh, ash, dash) and
+    not proc.pname in (cron, supervisord, entrypoint.sh)
+  output: >
+    Shell started in container
+    (container=%container.name image=%container.image.repository
+    user=%user.name command=%proc.cmdline pid=%proc.pid)
+  priority: WARNING
+  tags: [container, shell, mitre_execution]
+
+- rule: Unauthorized Process in App Container
+  desc: Detect unexpected processes in the TaskFlow app container
+  condition: >
+    spawned_process and container and
+    container.image.repository contains "taskflow" and
+    not proc.name in (python, python3, gunicorn, curl)
+  output: >
+    Unexpected process in TaskFlow container
+    (process=%proc.name container=%container.name
+    image=%container.image.repository user=%user.name)
+  priority: CRITICAL
+  tags: [container, process, taskflow]
+
+- rule: Sensitive File Access
+  desc: Detect access to sensitive files inside containers
+  condition: >
+    open_read and container and
+    fd.name in (/etc/shadow, /etc/passwd, /proc/self/environ)
+  output: >
+    Sensitive file accessed in container
+    (file=%fd.name container=%container.name
+    image=%container.image.repository user=%user.name)
+  priority: WARNING
+  tags: [container, filesystem, mitre_credential_access]
+
+- rule: Outbound Connection to Unusual Port
+  desc: Detect containers making outbound connections to non-standard ports
+  condition: >
+    outbound and container and
+    not fd.sport in (80, 443, 5432, 6379, 53, 8080, 9090, 3000) and
+    not k8s.ns.name = "kube-system"
+  output: >
+    Unusual outbound connection from container
+    (port=%fd.sport ip=%fd.sip container=%container.name
+    image=%container.image.repository)
+  priority: NOTICE
+  tags: [container, network, mitre_exfiltration]
+
+- rule: Container Drift Detected
+  desc: Detect new executables appearing in a running container
+  condition: >
+    spawned_process and container and
+    proc.is_exe_upper_layer=true
+  output: >
+    Executable from writable layer detected (drift)
+    (process=%proc.name container=%container.name
+    image=%container.image.repository)
+  priority: CRITICAL
+  tags: [container, drift, mitre_persistence]
