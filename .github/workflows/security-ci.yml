@@ -71,4 +71,5 @@ jobs:
         run: pip install yamllint
 
       - name: Lint Falco rules
-        run: yamllint -d "{extends: relaxed}" falco/
+        run: |
+          yamllint -d "{extends: relaxed}" falco/
